@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Transport Mode Choice Model</title>
+  <link rel="stylesheet" href="style.css"/>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+</head>
+<body>
+<div class="app">
+
+  <!-- HEADER -->
+  <header>
+    <div class="tag">Discrete Choice Model · MNL</div>
+    <h1>Transport Mode<br/><span>Choice Analyser</span></h1>
+    <p class="subtitle">Rank attributes by importance, rate each transport mode, and discover<br/>which mode your respondents are most likely to choose.</p>
+  </header>
+
+  <!-- PROGRESS BAR -->
+  <div class="progress-wrap">
+    <div class="progress-label">
+      <span id="prog-label">Step 1 of 3</span>
+      <span id="prog-pct">0%</span>
+    </div>
+    <div class="progress-track">
+      <div class="progress-fill" id="prog-fill" style="width:0%"></div>
+    </div>
+  </div>
+
+  <!-- STEP 0: Setup -->
+  <div class="step active" id="step-setup">
+    <div class="card">
+      <div class="card-title">// Survey Configuration</div>
+      <div class="section-head">
+        <div class="section-num">01</div>
+        <div class="section-info">
+          <h2>How many respondents?</h2>
+          <p>Each respondent will rank attributes then rate all 4 transport modes.</p>
+        </div>
+      </div>
+      <label for="n-users">Number of users (1–30)</label>
+      <input type="number" id="n-users" min="1" max="30" value="3" placeholder="e.g. 5"/>
+      <div class="err-msg" id="err-users">Please enter a number between 1 and 30.</div>
+      <div style="margin-top:24px;padding:16px;background:var(--surface);border-radius:10px;border:1px solid var(--border);">
+        <div style="font-size:12px;color:var(--muted);margin-bottom:10px;font-family:var(--mono);text-transform:uppercase;letter-spacing:.08em;">Transport modes</div>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;">
+          <span style="padding:5px 12px;border-radius:6px;font-size:13px;background:rgba(79,142,247,.1);border:1px solid rgba(79,142,247,.3);color:var(--eHailing);">E-Hailing</span>
+          <span style="padding:5px 12px;border-radius:6px;font-size:13px;background:rgba(56,226,164,.1);border:1px solid rgba(56,226,164,.3);color:var(--selfDrive);">Self Drive</span>
+          <span style="padding:5px 12px;border-radius:6px;font-size:13px;background:rgba(247,151,79,.1);border:1px solid rgba(247,151,79,.3);color:var(--public);">Public Transport</span>
+          <span style="padding:5px 12px;border-radius:6px;font-size:13px;background:rgba(226,92,106,.1);border:1px solid rgba(226,92,106,.3);color:var(--carpool);">Carpool</span>
+        </div>
+        <div style="margin-top:14px;font-size:12px;color:var(--muted);font-family:var(--mono);text-transform:uppercase;letter-spacing:.08em;margin-bottom:10px;">Attributes to rate</div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;font-size:13px;color:var(--text);">
+          <span>🚗 Driving Experience</span><span>💰 Cost</span>
+          <span>🛣️ Journey Experience</span><span>🍱 Food Availability</span>
+        </div>
+      </div>
+    </div>
+    <div class="btn-row">
+      <button class="btn btn-primary" onclick="startSurvey()">Begin Survey →</button>
+    </div>
+  </div>
+
+  <!-- STEP 1: Survey -->
+  <div class="step" id="step-survey">
+    <div id="user-chips" class="user-chips"></div>
+    <div class="card" id="survey-card">
+      <div class="card-title" id="survey-card-title">// User 1 — Survey</div>
+      <!-- Part 1: Ranking -->
+      <div id="part-rank">
+        <div class="section-head">
+          <div class="section-num" style="background:rgba(56,226,164,.1);border-color:rgba(56,226,164,.3);color:var(--accent2);">01</div>
+          <div class="section-info">
+            <h2>Attribute Ranking</h2>
+            <p>Assign a unique rank 1–4 to each attribute. (1 = most important)</p>
+          </div>
+        </div>
+        <div id="rank-inputs"></div>
+        <div class="err-msg" id="err-rank">Each attribute must have a unique rank (1–4).</div>
+        <div class="btn-row">
+          <button class="btn btn-primary" onclick="submitRanking()">Next: Rate Modes →</button>
+        </div>
+      </div>
+      <!-- Part 2: Ratings -->
+      <div id="part-rate" style="display:none;">
+        <div class="section-head">
+          <div class="section-num" style="background:rgba(247,151,79,.1);border-color:rgba(247,151,79,.3);color:var(--accent3);">02</div>
+          <div class="section-info">
+            <h2>Mode Ratings</h2>
+            <p>Rate each attribute for every transport mode (1 = low, 5 = high).</p>
+          </div>
+        </div>
+        <div class="mode-tabs" id="mode-tabs"></div>
+        <div id="rate-inputs"></div>
+        <div class="err-msg" id="err-rate">Please rate all attributes before continuing.</div>
+        <div class="btn-row">
+          <button class="btn btn-secondary" onclick="backToRank()">← Back</button>
+          <button class="btn btn-primary" id="rate-next-btn" onclick="submitRatings()">Next User →</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- STEP 2: Results -->
+  <div class="step" id="step-results">
+    <div class="badge-winner" id="winner-badge">🏆 Top Choice: —</div>
+    <div class="formula-box" id="formula-display">V_j = Σ W_k × avg_rating(j,k) | P_j = exp(V_j) / Σ exp(V_k)</div>
+    <div class="results-grid" id="results-grid"></div>
+    <div class="chart-wrap">
+      <div class="chart-title">// Choice Probabilities</div>
+      <canvas id="chart-prob" height="200"></canvas>
+    </div>
+    <div class="chart-wrap">
+      <div class="chart-title">// Utility Breakdown by Attribute</div>
+      <canvas id="chart-util" height="220"></canvas>
+    </div>
+    <div class="charts-side-by-side">
+      <div class="chart-wrap" style="margin-bottom:0">
+        <div class="chart-title">// Attribute Weights W_k</div>
+        <canvas id="chart-weights" height="220"></canvas>
+      </div>
+      <div class="chart-wrap" style="margin-bottom:0">
+        <div class="chart-title">// Market Share</div>
+        <canvas id="chart-market" height="220"></canvas>
+      </div>
+    </div>
+    <div class="chart-wrap">
+      <div class="chart-title">// Average Weights Detail</div>
+      <table class="weight-table" id="weight-table"></table>
+    </div>
+    <div class="chart-wrap">
+      <div class="chart-title">// Average Ratings Heatmap</div>
+      <div id="heatmap"></div>
+    </div>
+    <button class="restart-btn" onclick="restart()">↺ Run New Survey</button>
+  </div>
+
+</div>
+<script src="script.js"></script>
+</body>
+</html>
